@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AdSkip для YouTube</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="hero">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" role="img"><path d="M13.2 8.1 24 14.4c1.3.8 1.3 2.6 0 3.4l-10.8 6.3c-1.3.8-3-.2-3-1.7V9.8c0-1.5 1.7-2.5 3-1.7Z"/><path class="spark" d="M6.5 7.2v3M5 8.7h3M6.5 21.8v3M5 23.3h3"/></svg>
+      </div>
+      <div>
+        <h1>AdSkip</h1>
+        <p>Умная промотка рекламы на YouTube</p>
+      </div>
+      <span id="onlineDot" class="online-dot" title="Статус расширения"></span>
+    </header>
+
+    <section class="control-card">
+      <div class="control-copy">
+        <span class="eyebrow">Автоматический режим</span>
+        <strong>Проматывать рекламу</strong>
+        <small>Расширение ищет оба ключевых слова</small>
+      </div>
+      <label class="toggle" aria-label="Включить автоматическую промотку">
+        <input id="enabled" type="checkbox">
+        <span></span>
+      </label>
+    </section>
+
+    <section class="status-card" aria-live="polite">
+      <div class="section-heading">
+        <span class="eyebrow">Текущее видео</span>
+        <span id="modeBadge" class="mode-badge">Ожидание</span>
+      </div>
+      <div id="pageStatus" class="status-title">Откройте видео на YouTube</div>
+      <div class="word-list">
+        <span id="ooo" class="word-chip"><i></i>ооо</span>
+        <span id="reklama" class="word-chip"><i></i>реклама</span>
+      </div>
+      <div id="details" class="details">Статус появится после подключения к ролику</div>
+    </section>
+
+    <section class="settings-card">
+      <div class="section-heading"><span class="eyebrow">Настройки</span><span class="hint">быстрый режим</span></div>
+      <label class="field">
+        <span>Интервал проверки</span>
+        <span class="input-wrap"><input id="scanIntervalMs" type="number" min="100" max="10000" step="100"><b>мс</b></span>
+      </label>
+      <label class="setting-row">
+        <span><strong>Распознавать кадры</strong><small>OCR помогает находить текст прямо в видео</small></span>
+        <span class="toggle toggle-small"><input id="ocrEnabled" type="checkbox"><span></span></span>
+      </label>
+      <div class="fixed-skip"><span>Шаг промотки</span><strong>1 секунда</strong></div>
+    </section>
+
+    <button id="save" class="save-button" type="button"><span>Сохранить настройки</span><b>↵</b></button>
+    <footer><span class="status-dot"></span>Работает локально · Firefox WebExtension</footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

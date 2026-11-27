@@ -1,0 +1,35 @@
+{
+  "manifest_version": 2,
+  "name": "YouTube ООО-реклама skipper",
+  "version": "1.0.0",
+  "description": "Автоматически проматывает YouTube, когда найдены слова «ооо» и «реклама».",
+  "permissions": [
+    "storage",
+    "tabs",
+    "*://*.youtube.com/*"
+  ],
+  "background": {
+    "scripts": ["vendor/tesseract.min.js", "background.js"],
+    "persistent": true
+  },
+  "browser_action": {
+    "default_title": "YouTube skipper",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.youtube.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    "vendor/*"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "youtube-ooo-reklama-skipper@example.local",
+      "strict_min_version": "109.0"
+    }
+  }
+}
