@@ -1,67 +1,116 @@
-const DEFAULTS = Object.freeze({
-  enabled: true,
-  skipSeconds: 15,
-  scanIntervalMs: 1500,
-  cooldownMs: 100,
-  adExitGraceMs: 2500,
-  ocrEnabled: true
-});
+'use strict';
 
-let ocrWorker = null;
-let ocrWorkerPromise = null;
+const { DEFAULTS, sanitize } = AdSkipDefaults;
 
-browser.runtime.onInstalled.addListener(async () => {
-  const current = await browser.storage.local.get(DEFAULTS);
-  await browser.storage.local.set({ ...DEFAULTS, ...current });
-});
+const ocr = { status: 'idle', error: '' };   // idle | loading | ready | error
+let workerPromise = null;
+let worker = null;
+let lastFailAt = 0;
+let queue = Promise.resolve();
 
-function getOCRWorker() {
-  if (ocrWorkerPromise) return ocrWorkerPromise;
+async function loadSettings() {
+  return sanitize(await browser.storage.local.get(DEFAULTS));
+}
+
+function createOcrWorker() {
+  if (workerPromise) return workerPromise;
   if (!globalThis.Tesseract?.createWorker) {
-    return Promise.reject(new Error('Tesseract.js не загружен'));
+    ocr.status = 'error';
+    ocr.error = 'Не найден vendor/tesseract.min.js — запустите скрипт загрузки OCR-файлов';
+    return Promise.reject(new Error(ocr.error));
   }
-
+  ocr.status = 'loading';
+  ocr.error = '';
   const base = browser.runtime.getURL('vendor/');
-  const options = {
+  workerPromise = Tesseract.createWorker('rus', 1, {
     workerPath: `${base}worker.min.js`,
     corePath: `${base}tesseract-core.wasm.js`,
-    langPath: `${base}lang-data/`,
-    // Critical for Firefox: keep all worker assets inside the extension.
-    workerBlobURL: false,
+    langPath: `${base}lang-data`,
+    workerBlobURL: false,   // Firefox: воркер должен грузиться напрямую из расширения
     cacheMethod: 'none'
-  };
-
-  ocrWorkerPromise = Tesseract.createWorker('rus', 1, options)
-    .then((worker) => {
-      ocrWorker = worker;
-      return worker;
-    })
-    .catch((error) => {
-      ocrWorkerPromise = null;
-      throw error;
-    });
-  return ocrWorkerPromise;
+  }).then(async (w) => {
+    // 11 = «разреженный текст»: лучше подходит для надписей, разбросанных по кадру видео
+    await w.setParameters({ tessedit_pageseg_mode: '11', user_defined_dpi: '150' });
+    worker = w;
+    ocr.status = 'ready';
+    return w;
+  }).catch((error) => {
+    workerPromise = null;
+    worker = null;
+    lastFailAt = Date.now();
+    ocr.status = 'error';
+    ocr.error = describeError(error);
+    throw error;
+  });
+  return workerPromise;
 }
 
-async function recognizeFrame(dataUrl) {
-  const worker = await getOCRWorker();
-  if (!worker) throw new Error('OCR worker не создан');
-  const result = await worker.recognize(dataUrl);
-  return result?.data?.text || '';
-}
-
-browser.runtime.onMessage.addListener((message) => {
-  if (message?.type === 'get-settings') return browser.storage.local.get(DEFAULTS);
-  if (message?.type === 'recognize-frame') {
-    return recognizeFrame(message.dataUrl)
-      .then((text) => ({ ok: true, text }))
-      .catch((error) => ({ ok: false, error: error.message || String(error) }));
+function describeError(error) {
+  const text = (error && (error.message || error.toString())) || String(error);
+  if (/vendor|tessdata|traineddata|404|NetworkError|Failed to fetch/i.test(text)) {
+    return `Не удалось загрузить OCR-файлы из vendor/ (${text})`;
   }
-  return undefined;
+  return text;
+}
+
+function stopOcr() {
+  const w = worker;
+  worker = null;
+  workerPromise = null;
+  ocr.status = 'idle';
+  ocr.error = '';
+  w?.terminate?.().catch?.(() => {});
+}
+
+function recognize(dataUrl) {
+  const job = queue.then(async () => {
+    if (!workerPromise && ocr.status === 'error' && Date.now() - lastFailAt < 5000) {
+      throw new Error(ocr.error);
+    }
+    const w = await createOcrWorker();
+    const result = await w.recognize(dataUrl);
+    return result?.data?.text || '';
+  });
+  queue = job.catch(() => {});
+  return job;
+}
+
+browser.runtime.onInstalled.addListener(async () => {
+  const stored = await browser.storage.local.get(null);
+  await browser.storage.local.set({ ...DEFAULTS, ...stored });
 });
 
-browser.runtime.onSuspend.addListener(() => {
-  ocrWorker?.terminate?.();
-  ocrWorker = null;
-  ocrWorkerPromise = null;
+browser.storage.onChanged.addListener((changes) => {
+  if (!changes.ocrEnabled && !changes.enabled) return;
+  loadSettings().then((s) => {
+    if (s.enabled && s.ocrEnabled) createOcrWorker().catch(() => {});
+    else if (!s.ocrEnabled) stopOcr();
+  });
+});
+
+browser.runtime.onMessage.addListener((message) => {
+  switch (message?.type) {
+    case 'recognize-frame':
+      return recognize(message.dataUrl)
+        .then((text) => ({ ok: true, text }))
+        .catch((error) => ({ ok: false, error: describeError(error) }));
+    case 'ocr-state':
+      return Promise.resolve({ ...ocr });
+    case 'ocr-retry':
+      stopOcr();
+      return createOcrWorker().then(() => ({ ...ocr })).catch(() => ({ ...ocr }));
+    default:
+      return undefined;
+  }
+});
+
+browser.commands.onCommand.addListener(async (command) => {
+  if (command !== 'check-now') return;
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  if (tab?.id != null) browser.tabs.sendMessage(tab.id, { type: 'run-check' }).catch(() => {});
+});
+
+// Прогреваем модель заранее, чтобы первая проверка не ждала загрузки.
+loadSettings().then((s) => {
+  if (s.enabled && s.ocrEnabled) createOcrWorker().catch(() => {});
 });

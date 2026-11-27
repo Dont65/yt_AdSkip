@@ -1,30 +1,34 @@
 {
   "manifest_version": 2,
-  "name": "YouTube ООО-реклама skipper",
-  "version": "1.0.0",
-  "description": "Автоматически проматывает YouTube, когда найдены слова «ооо» и «реклама».",
+  "name": "AdSkip для YouTube",
+  "version": "2.0.0",
+  "description": "Находит рекламные вставки по тексту в кадре (например «ООО» и «реклама») и проматывает их: однократно или автоматически.",
   "permissions": [
     "storage",
     "tabs",
     "*://*.youtube.com/*"
   ],
   "background": {
-    "scripts": ["vendor/tesseract.min.js", "background.js"],
+    "scripts": ["defaults.js", "vendor/tesseract.min.js", "background.js"],
     "persistent": true
   },
+  "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
   "browser_action": {
-    "default_title": "YouTube skipper",
+    "default_title": "AdSkip",
     "default_popup": "popup.html"
+  },
+  "commands": {
+    "check-now": {
+      "suggested_key": { "default": "Alt+Shift+K" },
+      "description": "Проверить текущий кадр и промотать рекламу"
+    }
   },
   "content_scripts": [
     {
       "matches": ["*://*.youtube.com/*"],
-      "js": ["content.js"],
+      "js": ["defaults.js", "matcher.js", "content.js"],
       "run_at": "document_idle"
     }
-  ],
-  "web_accessible_resources": [
-    "vendor/*"
   ],
   "browser_specific_settings": {
     "gecko": {

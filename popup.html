@@ -3,63 +3,84 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AdSkip для YouTube</title>
+  <title>AdSkip</title>
   <link rel="stylesheet" href="popup.css">
 </head>
-<body>
-  <main class="app-shell">
-    <header class="hero">
-      <div class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32" role="img"><path d="M13.2 8.1 24 14.4c1.3.8 1.3 2.6 0 3.4l-10.8 6.3c-1.3.8-3-.2-3-1.7V9.8c0-1.5 1.7-2.5 3-1.7Z"/><path class="spark" d="M6.5 7.2v3M5 8.7h3M6.5 21.8v3M5 23.3h3"/></svg>
+<body data-mode="auto">
+  <main class="shell">
+    <header class="top">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 5.5v13l7.2-6.5L5 5.5Z"/><path d="M13 5.5v13l7.2-6.5L13 5.5Z"/></svg>
       </div>
-      <div>
+      <div class="title">
         <h1>AdSkip</h1>
-        <p>Умная промотка рекламы на YouTube</p>
+        <span id="saved" class="saved" aria-live="polite"></span>
       </div>
-      <span id="onlineDot" class="online-dot" title="Статус расширения"></span>
+      <label class="switch" title="Включить или выключить расширение">
+        <input id="enabled" type="checkbox" data-key="enabled" aria-label="Расширение включено">
+        <span class="track"></span>
+      </label>
     </header>
 
-    <section class="control-card">
-      <div class="control-copy">
-        <span class="eyebrow">Автоматический режим</span>
-        <strong>Проматывать рекламу</strong>
-        <small>Расширение ищет оба ключевых слова</small>
+    <div id="modeSwitch" class="mode-switch" role="radiogroup" aria-label="Режим работы">
+      <span class="thumb" aria-hidden="true"></span>
+      <label><input type="radio" name="mode" value="single"><span>Однократно</span></label>
+      <label><input type="radio" name="mode" value="auto"><span>Авто</span></label>
+    </div>
+
+    <section class="status" aria-live="polite">
+      <div class="status-line">
+        <span id="phaseDot" class="dot"></span>
+        <p id="message">Откройте видео на YouTube</p>
       </div>
-      <label class="toggle" aria-label="Включить автоматическую промотку">
-        <input id="enabled" type="checkbox">
-        <span></span>
-      </label>
+      <ul id="words" class="words"></ul>
+      <p id="meta" class="meta"></p>
+      <div id="singleAction" class="action" hidden>
+        <button id="checkNow" class="primary" type="button">Проверить сейчас</button>
+        <span class="kbd">Alt+Shift+K</span>
+      </div>
+      <p id="autoStats" class="stats" hidden></p>
     </section>
 
-    <section class="status-card" aria-live="polite">
-      <div class="section-heading">
-        <span class="eyebrow">Текущее видео</span>
-        <span id="modeBadge" class="mode-badge">Ожидание</span>
-      </div>
-      <div id="pageStatus" class="status-title">Откройте видео на YouTube</div>
-      <div class="word-list">
-        <span id="ooo" class="word-chip"><i></i>ооо</span>
-        <span id="reklama" class="word-chip"><i></i>реклама</span>
-      </div>
-      <div id="details" class="details">Статус появится после подключения к ролику</div>
+    <section id="panel-single" class="panel" hidden>
+      <h2>Однократная проверка</h2>
+      <p class="lead">Снимает несколько кадров. Если слова найдены — перематывает на заданное время.</p>
+      <div class="row"><label for="singleSkipSeconds">Промотать на</label><div class="stepper" data-step="5" data-unit="с"><button type="button" data-dir="-1" aria-label="Меньше">−</button><input id="singleSkipSeconds" data-key="singleSkipSeconds" type="number" min="1" max="600"><span>с</span><button type="button" data-dir="1" aria-label="Больше">+</button></div></div>
+      <div class="row"><label for="singleAttempts">Кадров в проверке</label><div class="stepper" data-step="1"><button type="button" data-dir="-1" aria-label="Меньше">−</button><input id="singleAttempts" data-key="singleAttempts" type="number" min="1" max="20"><span></span><button type="button" data-dir="1" aria-label="Больше">+</button></div></div>
+      <div class="row"><label for="singleIntervalMs">Пауза между кадрами</label><div class="stepper" data-step="100"><button type="button" data-dir="-1" aria-label="Меньше">−</button><input id="singleIntervalMs" data-key="singleIntervalMs" type="number" min="100" max="5000"><span>мс</span><button type="button" data-dir="1" aria-label="Больше">+</button></div></div>
+      <div class="row check"><label for="singleOnLoad">Проверять при открытии ролика</label><label class="switch small"><input id="singleOnLoad" data-key="singleOnLoad" type="checkbox"><span class="track"></span></label></div>
     </section>
 
-    <section class="settings-card">
-      <div class="section-heading"><span class="eyebrow">Настройки</span><span class="hint">быстрый режим</span></div>
-      <label class="field">
-        <span>Интервал проверки</span>
-        <span class="input-wrap"><input id="scanIntervalMs" type="number" min="100" max="10000" step="100"><b>мс</b></span>
-      </label>
-      <label class="setting-row">
-        <span><strong>Распознавать кадры</strong><small>OCR помогает находить текст прямо в видео</small></span>
-        <span class="toggle toggle-small"><input id="ocrEnabled" type="checkbox"><span></span></span>
-      </label>
-      <div class="fixed-skip"><span>Шаг промотки</span><strong>1 секунда</strong></div>
+    <section id="panel-auto" class="panel" hidden>
+      <h2>Автопроверка</h2>
+      <p class="lead">Следит за кадром, пока видео играет. Нашла рекламу — мотает шагами, пока текст не исчезнет.</p>
+      <div class="row"><label for="autoScanIntervalMs">Проверять каждые</label><div class="stepper" data-step="250"><button type="button" data-dir="-1" aria-label="Меньше">−</button><input id="autoScanIntervalMs" data-key="autoScanIntervalMs" type="number" min="200" max="10000"><span>мс</span><button type="button" data-dir="1" aria-label="Больше">+</button></div></div>
+      <div class="row"><label for="autoStepSeconds">Шаг промотки</label><div class="stepper" data-step="1"><button type="button" data-dir="-1" aria-label="Меньше">−</button><input id="autoStepSeconds" data-key="autoStepSeconds" type="number" min="1" max="60"><span>с</span><button type="button" data-dir="1" aria-label="Больше">+</button></div></div>
+      <div class="row"><label for="autoStepIntervalMs">Темп шагов</label><div class="stepper" data-step="50"><button type="button" data-dir="-1" aria-label="Меньше">−</button><input id="autoStepIntervalMs" data-key="autoStepIntervalMs" type="number" min="50" max="5000"><span>мс</span><button type="button" data-dir="1" aria-label="Больше">+</button></div></div>
+      <div class="row"><label for="autoGraceMs">Конец рекламы через</label><div class="stepper" data-step="500"><button type="button" data-dir="-1" aria-label="Меньше">−</button><input id="autoGraceMs" data-key="autoGraceMs" type="number" min="500" max="20000"><span>мс</span><button type="button" data-dir="1" aria-label="Больше">+</button></div></div>
+      <div class="row"><label for="autoWindowMs">Окно совпадения</label><div class="stepper" data-step="1000"><button type="button" data-dir="-1" aria-label="Меньше">−</button><input id="autoWindowMs" data-key="autoWindowMs" type="number" min="1000" max="60000"><span>мс</span><button type="button" data-dir="1" aria-label="Больше">+</button></div></div>
+      <div class="row check"><label for="autoStopAfterFirst">Остановиться после первой рекламы</label><label class="switch small"><input id="autoStopAfterFirst" data-key="autoStopAfterFirst" type="checkbox"><span class="track"></span></label></div>
     </section>
 
-    <button id="save" class="save-button" type="button"><span>Сохранить настройки</span><b>↵</b></button>
-    <footer><span class="status-dot"></span>Работает локально · Firefox WebExtension</footer>
+    <details class="common">
+      <summary>Что искать</summary>
+      <div class="row stack">
+        <label for="keywords">Слова через запятую</label>
+        <input id="keywords" data-key="keywords" type="text" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="row">
+        <span class="lbl">Нужны</span>
+        <div id="matchSwitch" class="pair" role="radiogroup" aria-label="Условие совпадения">
+          <label><input type="radio" name="matchAll" value="true"><span>все слова</span></label>
+          <label><input type="radio" name="matchAll" value="false"><span>любое</span></label>
+        </div>
+      </div>
+      <div class="row check"><label for="ocrEnabled">Читать текст с кадров (OCR)</label><label class="switch small"><input id="ocrEnabled" data-key="ocrEnabled" type="checkbox"><span class="track"></span></label></div>
+      <p id="ocrState" class="ocr-state"></p>
+      <button id="ocrRetry" class="ghost" type="button" hidden>Перезапустить OCR</button>
+    </details>
   </main>
+  <script src="defaults.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
